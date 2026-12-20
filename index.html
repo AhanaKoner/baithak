@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baithak · the seating plan that listens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--cream:#fbf4ea;--paper:#fffaf3;--ink:#3b2b2b;--soft:#86726b;--rose:#a3405a;--sage:#5d7a5a;--gold:#c8961a;--line:#ecdfd0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+  h1,h2,h3,.serif{font-family:Fraunces,Georgia,serif;font-weight:700}
+  main{max-width:1000px;margin:0 auto;padding:24px 14px 60px}
+  .hero{text-align:center;padding:20px 0 6px}
+  .hero h1{font-size:2.6rem;margin:0;color:var(--rose)}
+  .hero p{color:var(--soft);max-width:600px;margin:8px auto}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+  textarea,input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit}
+  textarea{min-height:110px;font-size:.85rem}
+  label{display:block;font-weight:600;margin:10px 0 4px}
+  button{background:var(--rose);color:#fff;border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer;margin:10px 8px 0 0}
+  button.ghost{background:transparent;color:var(--rose);border:1px solid var(--rose)}
+  button:disabled{opacity:.5}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:.82rem}
+  .chip b{color:var(--rose)} .chip a{cursor:pointer;color:var(--soft);margin-left:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .stat .n{font-family:Fraunces,serif;font-size:1.9rem;font-weight:700;color:var(--sage)}
+  .stat .n.bad{color:var(--rose)} .stat small{color:var(--soft)}
+  .grid2{display:grid;grid-template-columns:1fr;gap:14px}
+  @media(min-width:860px){.grid2{grid-template-columns:2fr 1fr}}
+  svg text{font-family:Inter,sans-serif}
+  svg g.t{cursor:pointer}
+  .mem{padding:6px 0;border-bottom:1px dashed var(--line);font-size:.92rem}
+  .mem small{display:block;color:var(--sage)}
+  .moved{color:var(--rose)} .ok{color:var(--sage)}
+  .legend{font-size:.8rem;color:var(--soft);display:flex;gap:14px;flex-wrap:wrap}
+  .pulse{animation:p 1.2s ease-in-out 3}
+  @keyframes p{50%{opacity:.4}}
+  @media print{.noprint{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <h1>Baithak</h1>
+    <p>Every family has unspoken seating rules. Say them out loud once, and get a plan that respects them, explains itself, and barely changes when someone RSVPs late.</p>
+  </div>
+
+  <section id="setup">
+    <div class="card">
+      <h3 style="margin-top:0">1 · Your guests</h3>
+      <label>One per line: name, family, tags (elder, wheelchair, warm)</label>
+      <textarea id="guests" placeholder="Asha Mehra, Mehra, elder"></textarea>
+      <button class="ghost" id="demo">Load demo wedding (400 guests)</button>
+      <span id="count" style="color:var(--soft)"></span>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">2 · Tell us the rules, in your own words</h3>
+      <textarea id="notes" placeholder="Nani feels the cold, keep her away from the door. Mama and Chacha aren’t speaking, different tables please."></textarea>
+      <button id="understand">Understand my notes</button>
+      <div id="rules" class="chips"></div>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+        <select id="rtype" style="width:auto"><option value="apart">Keep apart</option><option value="together">Seat together</option></select>
+        <input id="ra" list="names" placeholder="Guest A" style="flex:1;min-width:120px">
+        <input id="rb" list="names" placeholder="Guest B" style="flex:1;min-width:120px">
+        <button class="ghost" id="radd" style="margin:0">Add rule</button>
+      </div>
+      <datalist id="names"></datalist>
+    </div>
+    <button id="solve" style="font-size:1.05rem">Seat everyone</button>
+  </section>
+
+  <section id="out" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="card noprint" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="find" placeholder="Find a guest’s table…" style="flex:1;min-width:180px">
+      <span id="findres" style="color:var(--soft)"></span>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div id="plan"></div>
+        <div class="legend"><span>🔥 heater (warm)</span><span>♿ step-free aisle</span><span style="color:#4b7aa8">▇ entrance draught</span><span>● guest (colour = family)</span><span>◉ gold ring = elder</span></div>
+      </div>
+      <div class="card" id="panel"><h3 style="margin-top:0">Tap a table</h3></div>
+    </div>
+    <div class="card noprint" id="rsvpcard">
+      <h3 style="margin-top:0">A family just RSVP’d…</h3>
+      <textarea id="rsvp" style="min-height:90px"></textarea>
+      <button id="resolve">Re-seat with the fewest moves</button>
+      <button class="ghost" id="rsvpdemo">Fill demo (6 Kapoors)</button>
+      <div id="diff"></div>
+    </div>
+    <div class="noprint">
+      <button id="save">Get shareable “find your table” link</button>
+      <button class="ghost" id="csv">Download CSV</button>
+      <button class="ghost" onclick="window.print()">Print</button>
+      <button class="ghost" id="again">Start over</button>
+      <div id="link" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const API = "PASTE_YOUR_LAMBDA_FUNCTION_URL_HERE";   // <- change this (keep the https://...)
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let PLAN = null, SEL = null, FOUND = null, MOVEDT = new Set(), RULES = {apart: [], together: [], tags: []}, READONLY = false;
+
+async function api(action, data) {
+  const r = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
+                              body: JSON.stringify({action, ...data})});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+async function busy(btn, label, fn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+  try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+// ---------- guests ----------
+function parseGuests() {
+  return $("guests").value.split("\n").map(l => l.split(",").map(x => x.trim())).filter(p => p[0])
+    .map(p => ({name: p[0], family: p[1] || "", tags: (p[2] || "").toLowerCase().split(/[;\s]+/).filter(Boolean)}));
+}
+function refreshNames() {
+  const g = parseGuests();
+  $("count").textContent = g.length ? g.length + " guests" : "";
+  $("names").innerHTML = g.slice(0, 600).map(x => `<option value="${esc(x.name)}">`).join("");
+}
+$("guests").addEventListener("input", refreshNames);
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function demoGuests() {
+  const r = mulberry(7), pick = a => a[Math.floor(r() * a.length)];
+  const F = ["Aarav","Vivaan","Ishaan","Anaya","Diya","Riya","Kabir","Meera","Rohan","Sana","Arjun","Neha","Kunal","Pooja","Amit","Sunita","Vikram","Tara","Dev","Isha"];
+  const S = ["Sharma","Iyer","Gupta","Banerjee","Patel","Reddy","Singh","Khan","Das","Nair","Joshi","Pillai","Bose","Rao","Sen","Verma"];
+  const rows = [], seen = new Set();
+  const add = (n, f, t = "") => { seen.add(n); rows.push(`${n}, ${f}, ${t}`); };
+  ["Dadaji","Dadiji","Rajesh","Anita","Aarush","Diyaa","Suresh","Kavita","Kabeer"].forEach(n => add(n + " Mehra", "Mehra"));
+  add("Venkat Iyer", "Iyer"); add("Lakshmi Iyer", "Iyer"); add("Neha Iyer", "Iyer"); add("Ravi Iyer", "Iyer");
+  add("Meera Pillai", "Pillai", "wheelchair"); add("Sita Pillai", "Pillai"); add("Gopal Pillai", "Pillai");
+  let fi = 0;
+  while (rows.length < 400) {
+    const fam = pick(S) + " " + String.fromCharCode(65 + (fi++ % 26)), size = 2 + Math.floor(r() * 6);
+    for (let i = 0; i < size && rows.length < 400; i++) {
+      const n = pick(F) + " " + fam; if (seen.has(n)) continue;
+      add(n, fam, r() < .11 ? "elder" : r() < .07 ? "warm" : "");
+    }
+  }
+  return rows.join("\n");
+}
+$("demo").onclick = () => {
+  $("guests").value = demoGuests();
+  $("notes").value = "Dadaji Mehra and Dadiji Mehra feel the cold badly, please keep them in the warm area and away from the door.\nRajesh Mehra and Suresh Mehra are not on speaking terms, keep them at different tables.\nVenkat Iyer uses a wheelchair and needs extra space.\nKeep Anita Mehra and Kavita Mehra together, they are very close.";
+  refreshNames();
+};
+
+// ---------- rules ----------
+function drawRules() {
+  const chip = (t, k, i) => `<span class="chip">${t}<a data-k="${k}" data-i="${i}">✕</a></span>`;
+  $("rules").innerHTML =
+    RULES.apart.map((p, i) => chip(`<b>apart</b> ${esc(p[0])} ≠ ${esc(p[1])}`, "apart", i)).join("") +
+    RULES.together.map((p, i) => chip(`<b>together</b> ${esc(p[0])} + ${esc(p[1])}`, "together", i)).join("") +
+    RULES.tags.map((t, i) => chip(`<b>${esc(t.tag)}</b> ${esc(t.name)}`, "tags", i)).join("");
+  $("rules").querySelectorAll("a").forEach(a => a.onclick = () => { RULES[a.dataset.k].splice(+a.dataset.i, 1); drawRules(); });
+}
+$("understand").onclick = () => busy($("understand"), "Reading your notes…", async () => {
+  const guests = parseGuests();
+  if (!guests.length) throw new Error("Add your guest list first.");
+  const r = await api("parse", {guests, notes: $("notes").value});
+  RULES = {apart: r.apart, together: r.together, tags: r.tags}; drawRules();
+  if (r.ignored.length) alert("I couldn’t turn these into rules:\n• " + r.ignored.join("\n• "));
+});
+$("radd").onclick = () => {
+  const a = $("ra").value.trim(), b = $("rb").value.trim();
+  if (a && b && a !== b) { RULES[$("rtype").value].push([a, b]); drawRules(); $("ra").value = $("rb").value = ""; }
+};
+
+// ---------- solve ----------
+$("solve").onclick = () => busy($("solve"), "Seating everyone… (about 6 seconds)", async () => {
+  const guests = parseGuests();
+  if (guests.length < 2) throw new Error("Add your guest list first.");
+  for (const t of RULES.tags) { const g = guests.find(x => x.name === t.name); if (g && !g.tags.includes(t.tag)) g.tags.push(t.tag); }
+  PLAN = await api("solve", {guests, apart: RULES.apart, together: RULES.together});
+  SEL = null; FOUND = null; MOVEDT = new Set(); READONLY = false; $("diff").innerHTML = ""; $("link").innerHTML = "";
+  showPlan();
+});
+
+// ---------- drawing ----------
+const hue = f => { let h = 0; for (const c of f || "?") h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+function showPlan() {
+  $("setup").hidden = true; $("out").hidden = false; $("rsvpcard").hidden = READONLY;
+  document.querySelectorAll("#out .noprint button").forEach(b => { if (READONLY && b.id !== "csv") b.hidden = true; });
+  const s = PLAN.stats;
+  $("stats").innerHTML = `
+    <div class="stat"><div class="n ${s.hard ? "bad" : ""}">${s.hard}</div><small>rules broken<br>(alphabetical seating: ${s.baseline_hard})</small></div>
+    <div class="stat"><div class="n">${s.family_pct}%</div><small>of family guests with their family<br>(alphabetical: ${s.baseline_family_pct}%)</small></div>
+    <div class="stat"><div class="n">${s.elder_warm_pct}%</div><small>of elders by the heaters<br>(alphabetical: ${s.baseline_elder_warm_pct}%)</small></div>
+    <div class="stat"><div class="n">${s.guests}</div><small>guests · ${s.tables_used} tables</small></div>`;
+  drawPlan(); drawPanel();
+}
+function byTable() {
+  const v = PLAN.venue, arr = Array.from({length: v.rows * v.cols}, () => []);
+  const gm = Object.fromEntries(PLAN.guests.map(g => [g.name, g]));
+  for (const [n, t] of Object.entries(PLAN.assign)) arr[t].push(gm[n]);
+  return arr;
+}
+function drawPlan() {
+  const v = PLAN.venue, CELL = 100, W = v.cols * CELL, H = v.rows * CELL + 80, tabs = byTable();
+  const warm = new Set(v.warm), drau = new Set(v.draught), acc = new Set(v.access);
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+    <rect x="${W * .3}" y="4" width="${W * .4}" height="26" rx="13" fill="#ecd3d9"/><text x="${W / 2}" y="22" text-anchor="middle" font-size="13" fill="#7a3347">STAGE</text>`;
+  tabs.forEach((mem, t) => {
+    const r = Math.floor(t / v.cols), c = t % v.cols, x = c * CELL, y = r * CELL + 36, cx = x + 50, cy = y + 50;
+    const fill = warm.has(t) ? "#fdeabd" : drau.has(t) ? "#dce9f5" : "#fffaf3";
+    const stroke = FOUND === t ? "#c8961a" : MOVEDT.has(t) ? "#d33" : SEL === t ? "#a3405a" : "#cdb9a5";
+    const sw = (FOUND === t || SEL === t || MOVEDT.has(t)) ? 4 : 1.5;
+    s += `<g class="t ${MOVEDT.has(t) ? "pulse" : ""}" data-t="${t}"><rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${fill}" stroke="#ecdfd0"/>
+      <circle cx="${cx}" cy="${cy}" r="25" fill="#fff" stroke="${stroke}" stroke-width="${sw}"/>
+      <text x="${cx}" y="${cy + 1}" text-anchor="middle" font-size="14" font-weight="700" fill="#3b2b2b">${t + 1}</text>
+      <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="9" fill="#86726b">${mem.length}/${v.cap}</text>`;
+    if (warm.has(t)) s += `<text x="${x + 5}" y="${y + 15}" font-size="12">🔥</text>`;
+    if (acc.has(t)) s += `<text x="${x + CELL - 18}" y="${y + 15}" font-size="12">♿</text>`;
+    mem.forEach((g, i) => {
+      const a = 2 * Math.PI * i / Math.max(mem.length, 1) - Math.PI / 2, px = cx + 36 * Math.cos(a), py = cy + 36 * Math.sin(a);
+      const col = `hsl(${hue(g.family)},55%,55%)`, el = g.tags.includes("elder");
+      s += g.tags.includes("wheelchair")
+        ? `<rect x="${px - 5.5}" y="${py - 5.5}" width="11" height="11" fill="${col}" stroke="#2f5f8f" stroke-width="2"/>`
+        : `<circle cx="${px}" cy="${py}" r="${el ? 5.5 : 4.5}" fill="${col}" ${el ? 'stroke="#c8961a" stroke-width="2.2"' : ""}/>`;
+    });
+    s += "</g>";
+  });
+  s += `<rect x="${W * .3}" y="${v.rows * CELL + 46}" width="${W * .4}" height="26" rx="13" fill="#c9dcee"/><text x="${W / 2}" y="${v.rows * CELL + 64}" text-anchor="middle" font-size="13" fill="#2f5f8f">🚪 ENTRANCE · draught</text></svg>`;
+  $("plan").innerHTML = s;
+  $("plan").querySelectorAll("g.t").forEach(g => g.onclick = () => { SEL = +g.dataset.t; drawPlan(); drawPanel(); });
+}
+function drawPanel() {
+  if (SEL === null) return;
+  const mem = byTable()[SEL].slice().sort((a, b) => a.family.localeCompare(b.family));
+  const icon = g => (g.tags.includes("elder") ? "👵" : "") + (g.tags.includes("wheelchair") ? "♿" : "") + (g.tags.includes("warm") ? "🔥" : "");
+  $("panel").innerHTML = `<h3 style="margin-top:0">Table ${SEL + 1}</h3>` + (mem.map(g => `<div class="mem"><b>${esc(g.name)}</b> ${icon(g)}
+    <span style="color:var(--soft)">${esc(g.family)}</span>${(PLAN.why[g.name] || []).map(w => `<small>✓ ${esc(w)}</small>`).join("")}</div>`).join("") || "Empty table");
+}
+$("find").oninput = () => {
+  const q = $("find").value.trim().toLowerCase(); FOUND = null; $("findres").textContent = "";
+  if (q.length > 1 && PLAN) {
+    const hit = Object.keys(PLAN.assign).filter(n => n.toLowerCase().includes(q));
+    if (hit.length) { FOUND = SEL = PLAN.assign[hit[0]]; $("findres").innerHTML = `<b>${esc(hit[0])}</b> → Table ${FOUND + 1}${hit.length > 1 ? ` (+${hit.length - 1} more)` : ""}`; }
+    else $("findres").textContent = "No match";
+  }
+  drawPlan(); drawPanel();
+};
+
+// ---------- late RSVP ----------
+$("rsvpdemo").onclick = () => $("rsvp").value = "Anil Kapoor, Kapoor\nSunita Kapoor, Kapoor\nRhea Kapoor, Kapoor\nDev Kapoor, Kapoor\nMohan Kapoor, Kapoor, elder\nTara Kapoor, Kapoor";
+$("resolve").onclick = () => busy($("resolve"), "Re-seating… (about 4 seconds)", async () => {
+  const add = $("rsvp").value.split("\n").map(l => l.split(",").map(x => x.trim())).filter(p => p[0])
+    .map(p => ({name: p[0], family: p[1] || "", tags: (p[2] || "").toLowerCase().split(/[;\s]+/).filter(Boolean)}));
+  if (!add.length) throw new Error("Enter the late guests first.");
+  const before = PLAN;
+  const r = await api("resolve", {plan: {guests: before.guests, apart: before.apart, together: before.together, assign: before.assign}, add});
+  PLAN = r; MOVEDT = new Set(r.moved.map(m => m.to)); r.added.forEach(n => MOVEDT.add(r.assign[n]));
+  showPlan();
+  $("diff").innerHTML = `<p class="ok"><b>${r.added.length} added</b> · <b class="moved">${r.moved.length} existing guest${r.moved.length === 1 ? "" : "s"} moved</b> (everyone else kept their seat)</p>` +
+    r.added.map(n => `<div class="mem">➕ ${esc(n)} → Table ${r.assign[n] + 1}</div>`).join("") +
+    r.moved.map(m => `<div class="mem moved">↔ ${esc(m.name)}: Table ${m.from + 1} → Table ${m.to + 1}</div>`).join("");
+});
+
+// ---------- share / export ----------
+$("save").onclick = () => busy($("save"), "Saving…", async () => {
+  const r = await api("save", {plan: {venue: PLAN.venue, guests: PLAN.guests, apart: PLAN.apart, together: PLAN.together, assign: PLAN.assign, stats: PLAN.stats, why: PLAN.why}});
+  const url = location.origin + location.pathname + "#/p/" + r.id;
+  $("link").innerHTML = `Share this link (guests can search their table): <a href="${esc(url)}">${esc(url)}</a>`;
+});
+$("csv").onclick = () => {
+  const rows = ["name,family,table"].concat(Object.entries(PLAN.assign).map(([n, t]) => `"${n.replace(/"/g, '""')}",,${t + 1}`));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.join("\n")], {type: "text/csv"}));
+  a.download = "seating.csv"; a.click();
+};
+$("again").onclick = () => { location.hash = ""; location.reload(); };
+
+(async () => {
+  const m = location.hash.match(/^#\/p\/([0-9a-f]{8})$/);
+  if (m) {
+    try { PLAN = await api("get", {id: m[1]}); READONLY = true; showPlan(); $("findres").textContent = "Type your name to find your table"; }
+    catch (e) { alert(e.message); }
+  }
+})();
+</script>
+</body>
+</html>
